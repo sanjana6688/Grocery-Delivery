@@ -1,9 +1,25 @@
 import { useEffect, useState } from "react";
+import { isAxiosError } from "axios";
 import { PlusIcon, XIcon, TruckIcon, PhoneIcon, MailIcon } from "lucide-react";
 import type { DeliveryPartner } from "../../types";
 import Loading from "../../components/Loading";
 import api from "../../config/api";
 import toast from "react-hot-toast";
+
+const getErrorMessage = (error: unknown, fallback: string): string => {
+    if (isAxiosError<{ message?: string }>(error)) {
+        return error.response?.data?.message || fallback;
+    }
+    if (error instanceof Error && error.message) {
+        return error.message;
+    }
+    return fallback;
+};
+
+const fetchDeliveryPartners = async (): Promise<DeliveryPartner[]> => {
+    const { data } = await api.get<{ partners?: DeliveryPartner[] }>("/admin/delivery-partners");
+    return Array.isArray(data.partners) ? data.partners : [];
+};
 
 export default function AdminDeliveryPartners() {
     const [partners, setPartners] = useState<DeliveryPartner[]>([]);
@@ -12,44 +28,63 @@ export default function AdminDeliveryPartners() {
     const [saving, setSaving] = useState(false);
     const [form, setForm] = useState({ name: "", email: "", password: "", phone: "", vehicleType: "bike" });
 
-    const fetchPartners = async () => {
+    const refreshPartners = async () => {
         try {
-            const {data} = await api.get("/admin/delivery-partners")
-            setPartners(data.partners)
-        } catch(error: any) {
-            toast.error(error?.response?.data?.message || "failed")
-        } finally {
-            setLoading(false)
+            const list = await fetchDeliveryPartners();
+            setPartners(list);
+        } catch (error: unknown) {
+            toast.error(getErrorMessage(error, "Failed to load delivery partners"));
         }
     };
 
     useEffect(() => {
-        fetchPartners();
+        let cancelled = false;
+
+        fetchDeliveryPartners()
+            .then((list) => {
+                if (!cancelled) {
+                    setPartners(list);
+                }
+            })
+            .catch((error: unknown) => {
+                if (!cancelled) {
+                    toast.error(getErrorMessage(error, "Failed to load delivery partners"));
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     const handleSubmit = async (e: React.SubmitEvent) => {
         e.preventDefault();
-        setSaving(true)
+        setSaving(true);
         try {
-            const {data} = await api.post("/admin/delivery-partners", form)
-            toast.success("Partner onboarded successfully")
-            setShowForm(false)
-            setForm({name: "", email: "", password: "", phone: "", vehicleType: "bike"})
-            fetchPartners()
-        } catch(error: any) {
-            toast.error(error?.response?.data?.message || "Failed")
+            await api.post("/admin/delivery-partners", form);
+            toast.success("Partner onboarded successfully");
+            setShowForm(false);
+            setForm({ name: "", email: "", password: "", phone: "", vehicleType: "bike" });
+            await refreshPartners();
+        } catch (error: unknown) {
+            toast.error(getErrorMessage(error, "Failed to onboard partner"));
         } finally {
-            setSaving(false)
+            setSaving(false);
         }
     };
 
     const toggleActive = async (id: string, isActive: boolean) => {
         try {
-            await api.put(`/admin/delivery-partners/${id}`, {isActive: !isActive})
-            toast.success(isActive? "Partner deactivated" : "Partner activated")
-            fetchPartners()
-        } catch(error: any) {
-            toast.error(error?.response?.data?.message || "Failed") 
+            await api.put(`/admin/delivery-partners/${id}`, { isActive: !isActive });
+            toast.success(isActive ? "Partner deactivated" : "Partner activated");
+            await refreshPartners();
+        } catch (error: unknown) {
+            toast.error(getErrorMessage(error, "Failed to update partner status"));
         }
     };
 

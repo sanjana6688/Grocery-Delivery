@@ -1,4 +1,4 @@
-import { BikeIcon, Icon } from "lucide-react";
+import { BikeIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { footerData } from "../assets/assets";
 
