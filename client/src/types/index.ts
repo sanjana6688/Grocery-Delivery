@@ -1,5 +1,5 @@
 export interface User {
-    _id: string;
+    id: string;
     name: string;
     email: string;
     phone: string;
@@ -11,7 +11,7 @@ export interface User {
 }
 
 export interface Address {
-    _id: string;
+    id: string;
     label: string;
     address: string;
     city: string;
@@ -29,7 +29,7 @@ export interface Category {
 }
 
 export interface Product {
-    _id: string;
+    id: string;
     name: string;
     description: string;
     price: number;
@@ -60,7 +60,7 @@ export interface OrderItem {
 }
 
 export interface DeliveryPartner {
-    _id: string;
+    id: string;
     name: string;
     email: string;
     phone: string;
@@ -71,10 +71,10 @@ export interface DeliveryPartner {
 }
 
 export interface Order {
-    _id: string;
-    user: string | { _id: string; name: string; email: string; phone?: string };
+    id: string;
+    user: string | { id: string; name: string; email: string; phone?: string };
     items: OrderItem[];
-    shippingAddress: Omit<Address, "_id" | "isDefault">;
+    shippingAddress: Omit<Address, "id" | "isDefault">;
     paymentMethod: string;
     subtotal: number;
     deliveryFee: number;
@@ -86,4 +86,56 @@ export interface Order {
     deliveryOtp: string;
     isPaid: boolean;
     createdAt: string;
+}
+
+export interface RazorpaySuccessResponse {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+}
+
+export interface RazorpayErrorResponse {
+    error?: {
+        code?: string;
+        description?: string;
+        source?: string;
+        step?: string;
+        reason?: string;
+        metadata?: {
+            order_id?: string;
+            payment_id?: string;
+        };
+    };
+}
+
+export interface RazorpayOptions {
+    key: string;
+    amount: number;
+    currency: string;
+    name: string;
+    description?: string;
+    order_id: string;
+    handler: (response: RazorpaySuccessResponse) => void | Promise<void>;
+    prefill?: {
+        name?: string;
+        email?: string;
+        contact?: string;
+    };
+    theme?: {
+        color?: string;
+    };
+    modal?: {
+        ondismiss?: () => void | Promise<void>;
+    };
+}
+
+export interface RazorpayInstance {
+    open: () => void;
+    on: (event: string, handler: (response: RazorpayErrorResponse) => void) => void;
+}
+
+declare global {
+    interface Window {
+        Razorpay?: new (options: RazorpayOptions) => RazorpayInstance;
+    }
 }

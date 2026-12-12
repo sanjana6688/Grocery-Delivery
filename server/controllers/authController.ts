@@ -41,7 +41,7 @@ export const register = async(req: Request, res: Response) => {
     delete userData.password;
     userData.isAdmin = getAdminStatus(userData.email);
 
-    res.json(201).json({user: userData, token})
+    res.status(201).json({user: userData, token})
 }
 
 // User login
@@ -69,5 +69,5 @@ export const login = async(req: Request, res: Response) => {
     delete userData.password;
     userData.isAdmin = getAdminStatus(userData.email);
 
-    res.json(201).json({user: userData, token})
+    res.status(201).json({user: userData, token})
 }

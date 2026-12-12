@@ -7,9 +7,10 @@ interface CheckoutReviewProps {
     handlePlaceOrder: () => void;
     loading: boolean;
     total: number;
+    paymentMethod: string;
 }
 
-export default function CheckoutReview({ address, items, handlePlaceOrder, loading, total }: CheckoutReviewProps) {
+export default function CheckoutReview({ address, items, handlePlaceOrder, loading, total, paymentMethod }: CheckoutReviewProps) {
 
     const currency = import.meta.env.VITE_CURRENCY_SYMBOL || "$";
 
@@ -33,7 +34,7 @@ export default function CheckoutReview({ address, items, handlePlaceOrder, loadi
             {/* Items */}
             <div className="space-y-3 mb-5">
                 {items.map((item) => (
-                    <div key={item.product._id} className="flex items-center gap-3">
+                    <div key={item.product.id} className="flex items-center gap-3">
                         <img src={item.product.image} alt={item.product.name} className="size-12 rounded-lg object-cover" />
                         <div className="flex-1">
                             <p className="text-sm font-medium text-app-green">{item.product.name}</p>
@@ -45,7 +46,9 @@ export default function CheckoutReview({ address, items, handlePlaceOrder, loadi
             </div>
 
             <button onClick={handlePlaceOrder} disabled={loading} className="w-full py-3 bg-app-orange text-white font-semibold rounded-xl hover:bg-app-orange-dark transition-colors disabled:opacity-60 active:scale-[0.98]">
-                {loading ? "Placing Order..." : `Place Order — ${currency}${total.toFixed(2)}`}
+                {loading
+                    ? (paymentMethod === "card" ? "Processing Payment..." : "Placing Order...")
+                    : `${paymentMethod === "card" ? "Pay Now" : "Place Order"} — ${currency}${total.toFixed(2)}`}
             </button>
         </div>
     )

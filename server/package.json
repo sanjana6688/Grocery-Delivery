@@ -25,7 +25,8 @@
     "inngest": "^4.27.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
-    "nodemailer": "^10.6.3"
+    "nodemailer": "^10.6.3",
+    "razorpay": "^2.9.8"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

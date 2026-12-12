@@ -55,6 +55,7 @@ model Product {
 
 model Order {
   id              String @id @default(uuid())
+  razorpayOrderId   String?
   userId          String
   user            User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   items           Json

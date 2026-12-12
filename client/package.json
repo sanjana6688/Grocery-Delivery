@@ -12,6 +12,7 @@
   "dependencies": {
     "@icons-pack/react-simple-icons": "^13.16.0",
     "@tailwindcss/vite": "^4.3.5",
+    "axios": "^1.22.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.79.0",
     "react": "^19.3.1",

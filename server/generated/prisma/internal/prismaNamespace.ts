@@ -884,6 +884,7 @@ export type ProductScalarFieldEnum = (typeof ProductScalarFieldEnum)[keyof typeo
 
 export const OrderScalarFieldEnum = {
   id: 'id',
+  razorpayOrderId: 'razorpayOrderId',
   userId: 'userId',
   items: 'items',
   shippingAddress: 'shippingAddress',

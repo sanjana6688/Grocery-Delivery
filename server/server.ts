@@ -10,11 +10,14 @@ import { inngest, functions } from "./inngest/index.js"
 import addressRouter from "./routes/addressRoutes.js";
 import adminRouter from "./routes/adminRoutes.js";
 import deliveryPartnerRouter from "./routes/deliveryPartnerRoutes.js";
+import webhookRouter from "./routes/webhookRoutes.js";
 
 const app = express();
 
 // Middleware
 app.use(cors())
+// Mount webhook routes before express.json() so Razorpay signature verification receives raw body
+app.use("/api/webhooks", webhookRouter);
 app.use(express.json());
 
 const port = process.env.PORT || 5000;

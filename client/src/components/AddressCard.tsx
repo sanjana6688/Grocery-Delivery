@@ -1,5 +1,8 @@
 import { CheckIcon, MapPinIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import type { Address } from "../types";
+import api from "../config/api";
+import { useAuth } from "../context/authContext";
+import toast from "react-hot-toast";
 
 interface AddressCardProps {
     addr: Address;
@@ -9,12 +12,23 @@ interface AddressCardProps {
 
 const AddressCard = ({addr, onEditHandler, setAddresses} : AddressCardProps) => {
 
+    const {updateUser} = useAuth()
+
     const handleDelete = async (id: string) => {
-        console.log(id)
+        try {
+            const confirm = window.confirm("Are you sure you want to delete this address?")
+            if(!confirm) return;
+            const {data} = await api.delete(`/addresses/${id}`)
+            setAddresses(data.addresses)
+            updateUser({addresses: data.addresses})
+            toast.success(`Address removed`)
+        } catch(error: any) {
+            toast.error(error.response?.data?.message || error?.message)
+        }
     }
 
     return (
-        <div className="max-w-3xl bg-white rounded-2xl p-6 flex items-start justify-between" key={addr._id}>
+        <div className="max-w-3xl bg-white rounded-2xl p-6 flex items-start justify-between" key={addr.id}>
             {/* Left Side */}
             <div className="flex gap-4">
                 <div className="size-10 rounded-xl bg-app-cream flex-center shrink-0">
@@ -46,7 +60,7 @@ const AddressCard = ({addr, onEditHandler, setAddresses} : AddressCardProps) => 
                 </button>
 
                 <button className="p-2 text-app-text-light hover:text-app-error hover:bg-app-red-50 rounded-lg transition-colors"
-                        onClick={() => handleDelete(addr._id)}>
+                        onClick={() => handleDelete(addr.id)}>
                     <Trash2Icon className="size-4" />
                 </button>
             </div>

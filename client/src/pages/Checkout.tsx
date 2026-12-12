@@ -1,26 +1,28 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { dummyAddressData } from "../assets/assets";
-import type { Address } from "../types";
+import type { Address, RazorpayOptions, RazorpaySuccessResponse } from "../types";
 import { ArrowLeftIcon, CheckIcon, ChevronRightIcon, CreditCardIcon, MapPinIcon } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import CheckoutAddress from "../components/Checkout/CheckoutAddress";
 import CheckoutPayment from "../components/Checkout/CheckoutPayment";
 import CheckoutReview from "../components/Checkout/CheckoutReview";
+import api from "../config/api";
+import toast from "react-hot-toast";
+import { useAuth } from "../context/authContext";
 
 const Checkout = () => {
 
     const navigate = useNavigate()
     const currency = import.meta.env.VITE_CURRENCY_SYMBOL || '$';
 
-    const {items, cartTotal} = useCart()
-    const {user} = {user: {addresses: dummyAddressData}}
+    const {items, cartTotal, clearCart} = useCart()
+    const {user} = useAuth()
 
     const [step, setStep] = useState("address")
     const [loading, setLoading] = useState(false)
 
     const [address, setAddress] = useState<Address>({
-        _id: "",
+        id: "",
         label: "Home",
         address: "",
         city: "",
@@ -42,17 +44,164 @@ const Checkout = () => {
         {key: "review", label: "Review", icon: CheckIcon},
     ]
 
+    const loadRazorpayScript = (): Promise<boolean> => {
+        if (window.Razorpay) {
+            return Promise.resolve(true);
+        }
+
+        return new Promise((resolve) => {
+            const existingScript = document.querySelector<HTMLScriptElement>(
+                'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+            );
+            if (existingScript) {
+                existingScript.addEventListener("load", () => resolve(Boolean(window.Razorpay)), { once: true });
+                existingScript.addEventListener("error", () => resolve(false), { once: true });
+                return;
+            }
+
+            const script = document.createElement("script");
+            script.src = "https://checkout.razorpay.com/v1/checkout.js";
+            script.async = true;
+            script.onload = () => resolve(Boolean(window.Razorpay));
+            script.onerror = () => resolve(false);
+            document.body.appendChild(script);
+        });
+    };
+
+    const recordPaymentFailure = async (orderId: string, razorpayOrderId: string, reason: string) => {
+        try {
+            await api.post(`/orders/${orderId}/payment-failed`, {
+                reason,
+                razorpay_order_id: razorpayOrderId,
+            });
+        } catch {
+            // Best-effort status logging; do not mask user-facing payment feedback
+        }
+    };
+
     const handlePlaceOrder = async () => {
-        setLoading(true)
-        navigate("/orders")
-    }
+        setLoading(true);
+        try {
+            const orderData = {
+                items: items.map((item) => ({
+                    product: item.product.id,
+                    quantity: item.quantity,
+                })),
+                shippingAddress: address,
+                paymentMethod,
+            };
+
+            const { data } = await api.post('/orders', orderData);
+
+            // Online payment flow via Razorpay Checkout
+            if (paymentMethod === "card" || data.razorpayOrderId) {
+                if (!data.razorpayOrderId || !data.key || !data.amount || !data.currency || !data.order?.id) {
+                    toast.error("Invalid payment initialization response from server.");
+                    setLoading(false);
+                    return;
+                }
+
+                const scriptLoaded = await loadRazorpayScript();
+                if (!scriptLoaded || !window.Razorpay) {
+                    await recordPaymentFailure(
+                        data.order.id,
+                        data.razorpayOrderId,
+                        "Razorpay Checkout script failed to load"
+                    );
+                    toast.error("Unable to load Razorpay Checkout. Please check your connection and try again.");
+                    setLoading(false);
+                    return;
+                }
+
+                let paymentFailedNotified = false;
+
+                const options: RazorpayOptions = {
+                    key: data.key,
+                    amount: data.amount,
+                    currency: data.currency,
+                    name: "Instacart",
+                    description: `Order #${data.order.id.slice(-8).toUpperCase()}`,
+                    order_id: data.razorpayOrderId,
+                    prefill: {
+                        name: user?.name || "",
+                        email: user?.email || "",
+                        contact: user?.phone || "",
+                    },
+                    theme: {
+                        color: "#1B3022",
+                    },
+                    modal: {
+                        ondismiss: async () => {
+                            if (!paymentFailedNotified) {
+                                await recordPaymentFailure(
+                                    data.order.id,
+                                    data.razorpayOrderId,
+                                    "Payment cancelled by customer"
+                                );
+                                toast.error("Payment cancelled. Your order was not placed.");
+                            }
+                            setLoading(false);
+                        },
+                    },
+                    handler: async (response: RazorpaySuccessResponse) => {
+                        try {
+                            const verifyRes = await api.post("/orders/verify", {
+                                orderId: data.order.id,
+                                razorpay_order_id: response.razorpay_order_id,
+                                razorpay_payment_id: response.razorpay_payment_id,
+                                razorpay_signature: response.razorpay_signature,
+                            });
+
+                            clearCart();
+                            toast.success("Payment successful! Order placed.");
+                            navigate(`/orders/${verifyRes.data.order.id}`);
+                        } catch (verifyError: any) {
+                            toast.error(
+                                verifyError.response?.data?.message ||
+                                "Payment verification failed. Please contact support."
+                            );
+                        } finally {
+                            setLoading(false);
+                            window.scrollTo(0, 0);
+                        }
+                    },
+                };
+
+                const razorpayInstance = new window.Razorpay(options);
+                razorpayInstance.on("payment.failed", async (response) => {
+                    paymentFailedNotified = true;
+                    const reason =
+                        response?.error?.description ||
+                        response?.error?.reason ||
+                        "Payment failed";
+                    await recordPaymentFailure(data.order.id, data.razorpayOrderId, reason);
+                    toast.error(`Payment failed: ${reason}`);
+                    setLoading(false);
+                });
+
+                razorpayInstance.open();
+                return;
+            }
+
+            // Cash on Delivery flow
+            clearCart();
+            toast.success("Order placed successfully");
+            navigate(`/orders/${data.order.id}`);
+            setLoading(false);
+            window.scrollTo(0, 0);
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || error.message);
+            setLoading(false);
+            window.scrollTo(0, 0);
+        }
+    };
 
     //Populate address from user's default address
     useState(() => {
         if(user?.addresses?.length) {
             const defaultAddr = user.addresses.find((a) => a.isDefault) || user.addresses[0]
             setAddress({
-                _id: defaultAddr?._id,
+                id: defaultAddr?.id,
                 label: defaultAddr?.label,
                 address: defaultAddr?.address,
                 city: defaultAddr?.city,
@@ -107,7 +256,7 @@ const Checkout = () => {
                     <div className="md:col-span-2">
                         {step === "address" && <CheckoutAddress address={address} setAddress={setAddress} setStep={setStep} user={user}/>}
                         {step === "payment" && <CheckoutPayment paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} setStep={setStep}/>}
-                        {step === "review" && <CheckoutReview address={address} items={items} handlePlaceOrder={handlePlaceOrder} loading={loading} total={total}/>}
+                        {step === "review" && <CheckoutReview address={address} items={items} handlePlaceOrder={handlePlaceOrder} loading={loading} total={total} paymentMethod={paymentMethod}/>}
                     </div>
 
                     {/* Order Summary Sidebar */}
