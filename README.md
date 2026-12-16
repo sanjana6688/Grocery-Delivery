@@ -104,17 +104,16 @@ Architecture Highlights
 
 🧰 Tech Stack
 
-Category| Technologies
-Frontend| React.js, TypeScript
-Backend| Node.js, Express.js
-Database| PostgreSQL
-ORM| Prisma
-Authentication| JWT
-Authorization| Role-Based Access Control (RBAC)
-Maps & Tracking| Leaflet, GPS
-Payments| Stripe Checkout, Stripe Webhooks
-Background Jobs| Inngest, Cron Jobs
-Media Management| Cloudinary
+Frontend: React.js, TypeScript
+Backend: Node.js, Express.js
+Database: PostgreSQL
+ORM: Prisma
+Authentication: JWT
+Authorization: Role-Based Access Control (RBAC)
+Maps & Tracking: Leaflet, GPS
+Payments: Razorpay Checkout, Stripe Webhooks
+Background Jobs: Inngest, Cron Jobs
+Media Management: Cloudinary
 
 ---
 
@@ -147,18 +146,6 @@ Some of the key engineering challenges addressed in this project include:
 - Improve delivery transparency through GPS tracking.
 - Secure transactions and delivery completion.
 - Reduce manual operations through automated background workflows.
-
----
-
-👩‍💻 Project Information
-
-Detail| Description
-Project Name| InstaCart
-Project Type| Full-Stack Web Application
-Domain| E-Commerce / Quick Commerce
-Development Period| October 2026 – November 2026
-Architecture| Multi-Portal Architecture
-Stack| PERN + TypeScript
 
 ---
 
